@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Control de Finanzas Personales</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --border: #E2E0D8;
+    --text: #1A1A18;
+    --muted: #7A7870;
+    --blue: #2563EB;
+    --blue-light: #EFF4FF;
+    --blue-dark: #1D4ED8;
+    --pink: #DB2777;
+    --pink-light: #FDF2F8;
+    --green: #059669;
+    --green-light: #ECFDF5;
+    --amber: #D97706;
+    --amber-light: #FFFBEB;
+    --red: #DC2626;
+    --red-light: #FEF2F2;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .app { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+  /* HEADER */
+  .header { margin-bottom: 24px; }
+  .header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+  .header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .month-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px; background: var(--blue-light); color: var(--blue); border-radius: 20px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; background: var(--border); padding: 3px; border-radius: var(--radius-sm); margin-bottom: 20px; }
+  .tab { flex: 1; padding: 8px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; margin-bottom: 16px; color: var(--text); }
+
+  /* METRICS GRID */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .metric { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; }
+  .metric-label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px; }
+  .metric-value { font-size: 20px; font-weight: 700; margin-top: 4px; letter-spacing: -0.5px; }
+
+  /* REGISTRO RAPIDO — protagonista */
+  .registro-rapido { background: var(--surface); border: 2px solid var(--blue); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .registro-rapido h2 { font-size: 15px; font-weight: 700; margin-bottom: 16px; color: var(--blue); display: flex; align-items: center; gap: 8px; }
+  .registro-rapido h2::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+
+  .input-row { display: grid; grid-template-columns: 1fr 140px; gap: 10px; margin-bottom: 10px; }
+  .input-col { display: flex; flex-direction: column; gap: 4px; }
+  .field-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  input[type="text"], input[type="number"] {
+    padding: 10px 12px; font-size: 14px; border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
+    outline: none; transition: border-color 0.15s; width: 100%;
+  }
+  input:focus { border-color: var(--blue); background: var(--surface); }
+
+  /* SELECTOR DE CATEGORÍA — tarjetas visuales */
+  .cat-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .cat-card {
+    border: 2px solid var(--border); border-radius: var(--radius-sm); padding: 10px 8px;
+    cursor: pointer; transition: all 0.15s; text-align: center; background: var(--bg);
+    position: relative; overflow: hidden;
+  }
+  .cat-card:hover { border-color: var(--muted); }
+  .cat-card.selected-fijos { border-color: var(--blue); background: var(--blue-light); }
+  .cat-card.selected-recreacion { border-color: var(--pink); background: var(--pink-light); }
+  .cat-card.selected-ahorro { border-color: var(--green); background: var(--green-light); }
+  .cat-card-icon { font-size: 20px; margin-bottom: 4px; }
+  .cat-card-name { font-size: 12px; font-weight: 600; color: var(--text); }
+  .cat-card-pct { font-size: 10px; color: var(--muted); }
+  .cat-card-disp { font-size: 11px; font-weight: 600; margin-top: 4px; }
+  .cat-card.selected-fijos .cat-card-disp { color: var(--blue); }
+  .cat-card.selected-recreacion .cat-card-disp { color: var(--pink); }
+  .cat-card.selected-ahorro .cat-card-disp { color: var(--green); }
+  .cat-badge-over { position: absolute; top: 4px; right: 4px; font-size: 9px; font-weight: 700; background: var(--red); color: #fff; padding: 1px 5px; border-radius: 10px; }
+
+  .btn-registrar {
+    width: 100%; padding: 12px; font-size: 14px; font-weight: 700;
+    background: var(--blue); color: #fff; border: none; border-radius: var(--radius-sm);
+    cursor: pointer; transition: background 0.15s; letter-spacing: 0.2px;
+  }
+  .btn-registrar:hover { background: var(--blue-dark); }
+  .btn-registrar:active { transform: scale(0.99); }
+
+  /* ALERTA REGISTRO */
+  .reg-alert { font-size: 13px; padding: 10px 14px; border-radius: var(--radius-sm); margin-top: 10px; display: none; }
+  .reg-alert.show { display: block; }
+  .alert-ok { background: var(--green-light); color: #065F46; border: 1px solid #A7F3D0; }
+  .alert-warn { background: var(--amber-light); color: #92400E; border: 1px solid #FDE68A; }
+  .alert-danger { background: var(--red-light); color: #991B1B; border: 1px solid #FECACA; }
+
+  /* BARRAS DE PROGRESO */
+  .cat-progress { margin-bottom: 14px; }
+  .cat-progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .cat-progress-name { font-size: 13px; font-weight: 600; }
+  .cat-progress-nums { font-size: 12px; color: var(--muted); }
+  .progress-bg { height: 10px; background: var(--bg); border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+  .progress-fill { height: 100%; border-radius: 10px; transition: width 0.4s ease; }
+
+  /* BADGE */
+  .badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .badge-ok { background: var(--green-light); color: var(--green); }
+  .badge-warn { background: var(--amber-light); color: var(--amber); }
+  .badge-over { background: var(--red-light); color: var(--red); }
+
+  /* TRANSACCIONES */
+  .tx-list { }
+  .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .tx-item:last-child { border-bottom: none; }
+  .tx-left { display: flex; align-items: center; gap: 10px; }
+  .tx-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .tx-desc { font-size: 13px; font-weight: 500; }
+  .tx-cat { font-size: 11px; color: var(--muted); }
+  .tx-amount { font-size: 14px; font-weight: 700; }
+
+  /* INGRESOS PAGE */
+  .ing-form { display: grid; grid-template-columns: 1fr 160px auto; gap: 10px; align-items: end; margin-bottom: 12px; }
+  .btn-add { padding: 10px 18px; font-size: 13px; font-weight: 600; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; }
+  .btn-add:hover { background: #333; }
+  .btn-reset { padding: 8px 14px; font-size: 12px; font-weight: 500; background: transparent; color: var(--red); border: 1px solid var(--red); border-radius: var(--radius-sm); cursor: pointer; }
+  .btn-reset:hover { background: var(--red-light); }
+  .ing-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .ing-item:last-child { border-bottom: none; }
+  .ing-item-desc { color: var(--text); }
+  .ing-item-monto { font-weight: 700; color: var(--green); }
+  .ing-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 20px 0; }
+
+  /* DISTRIBUCION VISUAL */
+  .dist-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .dist-card { border-radius: var(--radius-sm); padding: 14px; text-align: center; }
+  .dist-card.fijos { background: var(--blue-light); }
+  .dist-card.rec { background: var(--pink-light); }
+  .dist-card.aho { background: var(--green-light); }
+  .dist-pct { font-size: 22px; font-weight: 800; letter-spacing: -1px; }
+  .dist-card.fijos .dist-pct { color: var(--blue); }
+  .dist-card.rec .dist-pct { color: var(--pink); }
+  .dist-card.aho .dist-pct { color: var(--green); }
+  .dist-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+  .dist-monto { font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .dist-card.fijos .dist-monto { color: var(--blue); }
+  .dist-card.rec .dist-monto { color: var(--pink); }
+  .dist-card.aho .dist-monto { color: var(--green); }
+
+  /* RESUMEN */
+  .resumen-cat { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .resumen-cat:last-child { border-bottom: none; }
+  .resumen-cat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .resumen-cat-name { font-size: 14px; font-weight: 600; }
+  .resumen-cat-nums { font-size: 12px; color: var(--muted); }
+  .rec-item { font-size: 13px; padding: 10px 12px; border-radius: var(--radius-sm); margin-bottom: 8px; border-left: 3px solid; }
+  .rec-ok { background: var(--green-light); border-color: var(--green); color: #065F46; }
+  .rec-warn { background: var(--amber-light); border-color: var(--amber); color: #92400E; }
+  .rec-danger { background: var(--red-light); border-color: var(--red); color: #991B1B; }
+
+  /* CHART */
+  .chart-wrap { position: relative; height: 200px; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  @media (max-width: 600px) {
+    .input-row { grid-template-columns: 1fr; }
+    .ing-form { grid-template-columns: 1fr 1fr; }
+    .ing-form .btn-add { grid-column: span 2; }
+    .dist-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="month-badge" id="mes-badge">Mayo 2026</div>
+    <h1>Control de Finanzas</h1>
+    <p>Regla 50/30/20 — Gastos fijos · Recreación · Ahorro</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showPage('panel')">Panel</button>
+    <button class="tab" onclick="showPage('ingresos')">Ingresos</button>
+    <button class="tab" onclick="showPage('historial')">Historial</button>
+    <button class="tab" onclick="showPage('resumen')">Resumen</button>
+  </div>
+
+  <!-- ==================== PANEL ==================== -->
+  <div id="page-panel" class="page active">
+
+    <!-- métricas rápidas -->
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Total ingresos</div>
+        <div class="metric-value" id="m-ing" style="color:var(--green);">₡0</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total gastado</div>
+        <div class="metric-value" id="m-gast" style="color:var(--red);">₡0</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Disponible</div>
+        <div class="metric-value" id="m-disp">₡0</div>
+      </div>
+    </div>
+
+    <!-- CASILLA DE REGISTRO RÁPIDO -->
+    <div class="registro-rapido">
+      <h2>Registrar gasto</h2>
+
+      <div class="input-row">
+        <div class="input-col">
+          <div class="field-label">Descripción del gasto</div>
+          <input type="text" id="g-desc" placeholder="Ej: Supermercado, Netflix, gasolina..." />
+        </div>
+        <div class="input-col">
+          <div class="field-label">Monto</div>
+          <input type="number" id="g-monto" placeholder="0" min="0" />
+        </div>
+      </div>
+
+      <!-- SELECTOR VISUAL DE CATEGORÍA -->
+      <div class="field-label" style="margin-bottom:8px;">Seleccionar categoría a descontar</div>
+      <div class="cat-selector">
+        <div class="cat-card" id="cat-fijos" onclick="selectCat('fijos')">
+          <div class="cat-card-icon">🏠</div>
+          <div class="cat-card-name">Gastos fijos</div>
+          <div class="cat-card-pct">50% del ingreso</div>
+          <div class="cat-card-disp" id="disp-fijos">₡0 disp.</div>
+        </div>
+        <div class="cat-card" id="cat-recreacion" onclick="selectCat('recreacion')">
+          <div class="cat-card-icon">🎉</div>
+          <div class="cat-card-name">Recreación</div>
+          <div class="cat-card-pct">30% del ingreso</div>
+          <div class="cat-card-disp" id="disp-recreacion">₡0 disp.</div>
+        </div>
+        <div class="cat-card" id="cat-ahorro" onclick="selectCat('ahorro')">
+          <div class="cat-card-icon">💰</div>
+          <div class="cat-card-name">Ahorro</div>
+          <div class="cat-card-pct">20% del ingreso</div>
+          <div class="cat-card-disp" id="disp-ahorro">₡0 disp.</div>
+        </div>
+      </div>
+
+      <button class="btn-registrar" onclick="registrarGasto()">Registrar gasto →</button>
+      <div class="reg-alert" id="reg-alert"></div>
+    </div>
+
+    <!-- BARRAS DE PRESUPUESTO -->
+    <div class="card">
+      <div class="card-title">Estado del presupuesto</div>
+      <div id="panel-barras">
+        <p style="font-size:13px;color:var(--muted);text-align:center;padding:10px 0;">Registrá ingresos para ver el presupuesto.</p>
+      </div>
+    </div>
+
+    <!-- ÚLTIMAS TRANSACCIONES -->
+    <div class="card">
+      <div class="card-title">Últimas transacciones</div>
+      <div id="panel-tx">
+        <p style="font-size:13px;color:var(--muted);text-align:center;padding:10px 0;">Sin transacciones aún.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== INGRESOS ==================== -->
+  <div id="page-ingresos" class="page">
+    <div class="card">
+      <div class="card-title">Registrar ingreso del mes</div>
+      <div class="ing-form">
+        <div class="input-col">
+          <div class="field-label">Descripción</div>
+          <input type="text" id="i-desc" placeholder="Ej: Salario, freelance..." />
+        </div>
+        <div class="input-col">
+          <div class="field-label">Monto</div>
+          <input type="number" id="i-monto" placeholder="0" min="0" />
+        </div>
+        <button class="btn-add" onclick="addIngreso()">+ Agregar</button>
+      </div>
+      <div class="reg-alert" id="ing-alert"></div>
+      <div id="ing-lista"><p class="ing-empty">Sin ingresos registrados.</p></div>
+      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;color:var(--muted);">Total del mes</span>
+        <span style="font-size:18px;font-weight:700;color:var(--green);" id="ing-total">₡0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Distribución automática (50/30/20)</div>
+      <div class="dist-row">
+        <div class="dist-card fijos">
+          <div class="dist-pct">50%</div>
+          <div class="dist-label">Gastos fijos</div>
+          <div class="dist-monto" id="dist-fijos">₡0</div>
+        </div>
+        <div class="dist-card rec">
+          <div class="dist-pct">30%</div>
+          <div class="dist-label">Recreación</div>
+          <div class="dist-monto" id="dist-rec">₡0</div>
+        </div>
+        <div class="dist-card aho">
+          <div class="dist-pct">20%</div>
+          <div class="dist-label">Ahorro</div>
+          <div class="dist-monto" id="dist-aho">₡0</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align:right;margin-top:8px;">
+      <button class="btn-reset" onclick="resetTodo()">Reiniciar mes</button>
+    </div>
+  </div>
+
+  <!-- ==================== HISTORIAL ==================== -->
+  <div id="page-historial" class="page">
+    <div class="card">
+      <div class="card-title">Historial de gastos</div>
+      <div id="hist-lista"><p class="ing-empty">Sin gastos registrados aún.</p></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Distribución visual</div>
+      <div class="chart-wrap">
+        <canvas id="chartDona" role="img" aria-label="Gráfico de distribución de gastos por categoría"></canvas>
+      </div>
+      <div class="chart-legend" id="chart-legend"></div>
+    </div>
+  </div>
+
+  <!-- ==================== RESUMEN ==================== -->
+  <div id="page-resumen" class="page">
+    <div class="card">
+      <div class="card-title">Resumen del período</div>
+      <div id="resumen-body"><p class="ing-empty">Registrá datos para ver el resumen.</p></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Recomendaciones</div>
+      <div id="recs-body"><p class="ing-empty">Sin datos aún.</p></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CATS = {
+  fijos:     { label: 'Gastos fijos', pct: 0.50, color: '#2563EB', icon: '🏠' },
+  recreacion:{ label: 'Recreación',   pct: 0.30, color: '#DB2777', icon: '🎉' },
+  ahorro:    { label: 'Ahorro',       pct: 0.20, color: '#059669', icon: '💰' }
+};
+
+let state = { ingresos: [], gastos: [] };
+let catSel = 'fijos';
+let chartInst = null;
+
+function fmt(n) {
+  return '₡' + Math.round(n).toLocaleString('es-CR');
+}
+
+function totalIng() { return state.ingresos.reduce((s, i) => s + i.monto, 0); }
+function gastadoPor(cat) { return state.gastos.filter(g => g.cat === cat).reduce((s, g) => s + g.monto, 0); }
+function totalGast() { return state.gastos.reduce((s, g) => s + g.monto, 0); }
+function disponible(cat) { return totalIng() * CATS[cat].pct - gastadoPor(cat); }
+
+// ---- NAVEGACIÓN ----
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const labels = { panel: 'Panel', ingresos: 'Ingresos', historial: 'Historial', resumen: 'Resumen' };
+  document.querySelectorAll('.tab').forEach(t => { if (t.textContent.trim() === labels[id]) t.classList.add('active'); });
+  if (id === 'historial') renderHistorial();
+  if (id === 'resumen') renderResumen();
+}
+
+// ---- SELECTOR DE CATEGORÍA ----
+function selectCat(cat) {
+  catSel = cat;
+  document.querySelectorAll('.cat-card').forEach(el => {
+    el.className = 'cat-card';
+  });
+  document.getElementById('cat-' + cat).className = 'cat-card selected-' + cat;
+}
+
+function updateCatCards() {
+  ['fijos', 'recreacion', 'ahorro'].forEach(cat => {
+    const disp = disponible(cat);
+    const el = document.getElementById('disp-' + cat);
+    el.textContent = fmt(Math.max(0, disp)) + ' disp.';
+    const card = document.getElementById('cat-' + cat);
+    const badge = card.querySelector('.cat-badge-over');
+    if (disp < 0) {
+      if (!badge) { const b = document.createElement('span'); b.className = 'cat-badge-over'; b.textContent = 'EXCEDIDO'; card.appendChild(b); }
+    } else {
+      if (badge) badge.remove();
+    }
+  });
+}
+
+// ---- INGRESOS ----
+function addIngreso() {
+  const desc = document.getElementById('i-desc').value.trim();
+  const monto = parseFloat(document.getElementById('i-monto').value);
+  const al = document.getElementById('ing-alert');
+  if (!desc || isNaN(monto) || monto <= 0) {
+    showAlert(al, 'warn', 'Ingresá una descripción y un monto válido.');
+    return;
+  }
+  state.ingresos.push({ desc, monto });
+  document.getElementById('i-desc').value = '';
+  document.getElementById('i-monto').value = '';
+  showAlert(al, 'ok', 'Ingreso registrado.');
+  renderTodo();
+}
+
+function renderIngresos() {
+  const total = totalIng();
+  const lista = document.getElementById('ing-lista');
+  if (state.ingresos.length === 0) { lista.innerHTML = '<p class="ing-empty">Sin ingresos registrados.</p>'; }
+  else {
+    lista.innerHTML = state.ingresos.map(i =>
+      `<div class="ing-item"><span class="ing-item-desc">${i.desc}</span><span class="ing-item-monto">${fmt(i.monto)}</span></div>`
+    ).join('');
+  }
+  document.getElementById('ing-total').textContent = fmt(total);
+  document.getElementById('dist-fijos').textContent = fmt(total * 0.5);
+  document.getElementById('dist-rec').textContent = fmt(total * 0.3);
+  document.getElementById('dist-aho').textContent = fmt(total * 0.2);
+}
+
+// ---- GASTOS ----
+function registrarGasto() {
+  const desc = document.getElementById('g-desc').value.trim();
+  const monto = parseFloat(document.getElementById('g-monto').value);
+  const al = document.getElementById('reg-alert');
+
+  if (!desc || isNaN(monto) || monto <= 0) {
+    showAlert(al, 'warn', 'Ingresá una descripción y un monto válido.');
+    return;
+  }
+  if (totalIng() === 0) {
+    showAlert(al, 'warn', 'Primero registrá tus ingresos del mes en la pestaña "Ingresos".');
+    return;
+  }
+
+  const budget = totalIng() * CATS[catSel].pct;
+  const yaGastado = gastadoPor(catSel);
+  const nuevoTotal = yaGastado + monto;
+
+  state.gastos.push({ desc, monto, cat: catSel, fecha: new Date().toLocaleDateString('es-CR') });
+  document.getElementById('g-desc').value = '';
+  document.getElementById('g-monto').value = '';
+
+  if (nuevoTotal > budget) {
+    showAlert(al, 'danger', `⚠ Superaste el presupuesto de ${CATS[catSel].label} por ${fmt(nuevoTotal - budget)}. Considerá reducir gastos en esta categoría.`);
+  } else if (nuevoTotal > budget * 0.8) {
+    showAlert(al, 'warn', `Llevas el ${Math.round(nuevoTotal / budget * 100)}% del presupuesto de ${CATS[catSel].label}. Quedan ${fmt(budget - nuevoTotal)}.`);
+  } else {
+    showAlert(al, 'ok', `Gasto registrado en ${CATS[catSel].label}. Disponible: ${fmt(budget - nuevoTotal)}.`);
+  }
+  renderTodo();
+}
+
+// ---- PANEL BARRAS ----
+function renderBarras() {
+  const total = totalIng();
+  const cont = document.getElementById('panel-barras');
+  if (total === 0) { cont.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:10px 0;">Registrá ingresos para ver el presupuesto.</p>'; return; }
+
+  cont.innerHTML = Object.entries(CATS).map(([key, cat]) => {
+    const budget = total * cat.pct;
+    const usado = gastadoPor(key);
+    const pct = budget > 0 ? Math.min(usado / budget * 100, 100) : 0;
+    const over = usado > budget;
+    const warn = !over && pct > 80;
+    const badge = over ? '<span class="badge badge-over">Excedido</span>' : warn ? '<span class="badge badge-warn">Por agotarse</span>' : '<span class="badge badge-ok">OK</span>';
+    const fillColor = over ? '#DC2626' : cat.color;
+    return `<div class="cat-progress">
+      <div class="cat-progress-header">
+        <span class="cat-progress-name">${cat.icon} ${cat.label}</span>
+        <div style="display:flex;align-items:center;gap:8px;">${badge}<span style="font-size:12px;color:var(--muted);">${fmt(usado)} / ${fmt(budget)}</span></div>
+      </div>
+      <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;background:${fillColor};"></div></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Disponible: <b style="color:${over?'#DC2626':'var(--text)'};">${fmt(Math.max(0, budget - usado))}</b> — ${Math.round(pct)}% usado</div>
+    </div>`;
+  }).join('');
+}
+
+// ---- PANEL TX ----
+function renderPanelTx() {
+  const cont = document.getElementById('panel-tx');
+  if (state.gastos.length === 0) { cont.innerHTML = '<p style="font-size:13px;color:var(--muted);text-align:center;padding:10px 0;">Sin transacciones aún.</p>'; return; }
+  cont.innerHTML = [...state.gastos].reverse().slice(0, 6).map(g =>
+    `<div class="tx-item">
+      <div class="tx-left">
+        <div class="tx-dot" style="background:${CATS[g.cat].color};"></div>
+        <div>
+          <div class="tx-desc">${g.desc}</div>
+          <div class="tx-cat">${CATS[g.cat].label} · ${g.fecha}</div>
+        </div>
+      </div>
+      <div class="tx-amount" style="color:${CATS[g.cat].color};">-${fmt(g.monto)}</div>
+    </div>`
+  ).join('');
+}
+
+// ---- MÉTRICAS ----
+function renderMetricas() {
+  const total = totalIng();
+  const gast = totalGast();
+  document.getElementById('m-ing').textContent = fmt(total);
+  document.getElementById('m-gast').textContent = fmt(gast);
+  const disp = total - gast;
+  const dispEl = document.getElementById('m-disp');
+  dispEl.textContent = fmt(Math.abs(disp));
+  dispEl.style.color = disp < 0 ? '#DC2626' : '#1A1A18';
+}
+
+// ---- HISTORIAL ----
+function renderHistorial() {
+  const cont = document.getElementById('hist-lista');
+  if (state.gastos.length === 0) { cont.innerHTML = '<p class="ing-empty">Sin gastos registrados aún.</p>'; }
+  else {
+    cont.innerHTML = [...state.gastos].reverse().map(g =>
+      `<div class="tx-item">
+        <div class="tx-left">
+          <div class="tx-dot" style="background:${CATS[g.cat].color};"></div>
+          <div>
+            <div class="tx-desc">${g.desc}</div>
+            <div class="tx-cat">${CATS[g.cat].label} · ${g.fecha}</div>
+          </div>
+        </div>
+        <div class="tx-amount" style="color:${CATS[g.cat].color};">-${fmt(g.monto)}</div>
+      </div>`
+    ).join('');
+  }
+  renderChart();
+}
+
+function renderChart() {
+  const fijos = gastadoPor('fijos');
+  const rec = gastadoPor('recreacion');
+  const aho = gastadoPor('ahorro');
+  const total = totalIng();
+  const sinAsi = Math.max(0, total - fijos - rec - aho);
+  const data = [fijos, rec, aho, sinAsi];
+  const labels = ['Gastos fijos', 'Recreación', 'Ahorro', 'Sin asignar'];
+  const colors = ['#2563EB', '#DB2777', '#059669', '#B4B2A9'];
+  const legend = document.getElementById('chart-legend');
+  legend.innerHTML = labels.map((l, i) => `<span style="display:flex;align-items:center;gap:5px;"><span class="legend-dot" style="background:${colors[i]};"></span>${l}: ${fmt(data[i])}</span>`).join('');
+  const ctx = document.getElementById('chartDona').getContext('2d');
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${fmt(c.parsed)}` } } }, cutout: '65%' }
+  });
+}
+
+// ---- RESUMEN ----
+function renderResumen() {
+  const total = totalIng();
+  const body = document.getElementById('resumen-body');
+  const recs = document.getElementById('recs-body');
+  if (total === 0) { body.innerHTML = '<p class="ing-empty">Registrá datos para ver el resumen.</p>'; recs.innerHTML = '<p class="ing-empty">Sin datos aún.</p>'; return; }
+
+  body.innerHTML = `
+    <div class="metrics" style="margin-bottom:16px;">
+      <div class="metric"><div class="metric-label">Total ingresos</div><div class="metric-value" style="color:var(--green);">${fmt(total)}</div></div>
+      <div class="metric"><div class="metric-label">Total gastado</div><div class="metric-value" style="color:var(--red);">${fmt(totalGast())}</div></div>
+      <div class="metric"><div class="metric-label">Balance</div><div class="metric-value">${fmt(total - totalGast())}</div></div>
+    </div>` +
+    Object.entries(CATS).map(([key, cat]) => {
+      const budget = total * cat.pct;
+      const usado = gastadoPor(key);
+      const pct = budget > 0 ? Math.round(usado / budget * 100) : 0;
+      const over = usado > budget;
+      return `<div class="resumen-cat">
+        <div class="resumen-cat-header">
+          <span class="resumen-cat-name">${cat.icon} ${cat.label}</span>
+          <span class="badge ${over ? 'badge-over' : pct > 80 ? 'badge-warn' : 'badge-ok'}">${pct}% usado</span>
+        </div>
+        <div class="resumen-cat-nums">Presupuesto: ${fmt(budget)} · Gastado: ${fmt(usado)} · ${over ? '<span style="color:var(--red)">Excedido: ' + fmt(usado - budget) + '</span>' : 'Disponible: ' + fmt(budget - usado)}</div>
+      </div>`;
+    }).join('');
+
+  const recItems = [];
+  Object.entries(CATS).forEach(([key, cat]) => {
+    const budget = total * cat.pct;
+    const usado = gastadoPor(key);
+    if (usado > budget) recItems.push({ tipo: 'danger', txt: `Reducí los ${cat.label.toLowerCase()} en ${fmt(usado - budget)} para volver al presupuesto.` });
+    else if (usado === 0) recItems.push({ tipo: 'warn', txt: `No hay registros en ${cat.label.toLowerCase()}. ¿Olvidaste anotar algún gasto?` });
+    else if (key === 'ahorro' && usado < budget) recItems.push({ tipo: 'warn', txt: `Podés destinar ${fmt(budget - usado)} más al ahorro para alcanzar tu meta del 20%.` });
+  });
+  if (recItems.length === 0) recItems.push({ tipo: 'ok', txt: '¡Excelente! Estás dentro del presupuesto en todas las categorías. Seguí así.' });
+  recs.innerHTML = recItems.map(r => `<div class="rec-item rec-${r.tipo}">${r.txt}</div>`).join('');
+}
+
+// ---- HELPERS ----
+function showAlert(el, tipo, msg) {
+  el.className = 'reg-alert show alert-' + tipo;
+  el.textContent = msg;
+  setTimeout(() => { el.className = 'reg-alert'; el.textContent = ''; }, 4000);
+}
+
+function renderTodo() {
+  renderIngresos();
+  renderMetricas();
+  renderBarras();
+  renderPanelTx();
+  updateCatCards();
+}
+
+function resetTodo() {
+  if (!confirm('¿Reiniciar el mes? Se borrarán todos los datos.')) return;
+  state = { ingresos: [], gastos: [] };
+  renderTodo();
+}
+
+// init
+selectCat('fijos');
+renderTodo();
+
+// mes actual
+const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const hoy = new Date();
+document.getElementById('mes-badge').textContent = meses[hoy.getMonth()] + ' ' + hoy.getFullYear();
+</script>
+</body>
+</html>
